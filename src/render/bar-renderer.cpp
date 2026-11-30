@@ -353,8 +353,10 @@ void BarRenderer::update(obs_source_t *self, obs_data_t *settings, const std::st
 	update_layer(self, foreground_, settings, prefix + "fg_");
 }
 
-void BarRenderer::begin_reset(float to)
+void BarRenderer::begin_reset(float to, bool ease)
 {
+	easing_ = ease;
+
 	if (reset_style_ == ResetStyle::Instant || reset_seconds_ <= 0.0f) {
 		animating_ = false;
 		displayed_ = to;
@@ -403,8 +405,18 @@ void BarRenderer::tick(float seconds, const Snapshot *snapshot)
 		if (!have_serial_) {
 			have_serial_ = true;
 			last_serial_ = snapshot->track_serial;
-			animating_ = false;
-			displayed_ = have_length ? std::min(std::max(snapshot->progress, 0.0f), 1.0f) : 0.0f;
+			length_wait_ = 0.0f;
+			/* The first track seen snaps into place; playback resuming
+			 * after a stop or pause eases back up from wherever the bar
+			 * fell to. */
+			const float to = have_length ? std::min(std::max(snapshot->progress, 0.0f), 1.0f) : 0.0f;
+			if (started_) {
+				begin_reset(to, true);
+			} else {
+				started_ = true;
+				animating_ = false;
+				displayed_ = to;
+			}
 		} else if (snapshot->track_serial != last_serial_) {
 			last_serial_ = snapshot->track_serial;
 			length_wait_ = 0.0f;
@@ -438,7 +450,7 @@ void BarRenderer::tick(float seconds, const Snapshot *snapshot)
 
 	const float t = std::min(animation_time_ / reset_seconds_, 1.0f);
 
-	if (reset_style_ == ResetStyle::FillThenReset) {
+	if (reset_style_ == ResetStyle::FillThenReset && !easing_) {
 		if (t < 0.5f) {
 			const float phase = ease_in_out(t / 0.5f);
 			displayed_ = animation_from_ + (1.0f - animation_from_) * phase;

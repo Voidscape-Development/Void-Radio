@@ -160,8 +160,9 @@ public:
 
 private:
 	/* Starts the chosen "on track change" animation towards `to`, or lands
-	 * on it at once when there is no animation to run. */
-	void begin_reset(float to);
+	 * on it at once when there is no animation to run. `ease` forces a plain
+	 * ease, used when playback resumes rather than a track changing. */
+	void begin_reset(float to, bool ease = false);
 
 	void update_layer(obs_source_t *self, FillLayer &layer, obs_data_t *settings, const std::string &prefix);
 	void resolve_layer_texture(FillLayer &layer, uint32_t width, uint32_t height);
@@ -194,6 +195,8 @@ private:
 	/* Animation state. */
 	uint64_t last_serial_ = 0;
 	bool have_serial_ = false;
+	bool started_ = false;
+	bool easing_ = false;
 	float displayed_ = 0.0f;
 	float target_ = 0.0f;
 	bool animating_ = false;
